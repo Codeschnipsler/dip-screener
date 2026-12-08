@@ -9,6 +9,7 @@ des Marktes – und zeigt sie auf einer Webseite **inklusive der passenden Nachr
 ## Installation & Start
 
 ```bash
+git clone https://github.com/Codeschnipsler/dip-screener.git
 cd dip-screener
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
@@ -23,6 +24,18 @@ Dann im Browser **http://127.0.0.1:5000** öffnen und auf **„Jetzt scannen“*
 und beim nächsten Öffnen sofort angezeigt.
 
 Ohne Webseite, nur im Terminal: `python screener.py` (mit `--json` für die Rohdaten).
+
+## Automatisch über GitHub Actions + GitHub Pages
+
+Der Workflow `.github/workflows/scan.yml` führt den Scan **Mo–Fr um 21:17 UTC** (nach
+US-Börsenschluss) sowie bei jedem Push auf `main` aus und veröffentlicht das Ergebnis als
+statische Seite auf GitHub Pages. Manuell starten: *Actions → „Dip-Scan & Webseite“ → Run workflow*.
+
+Einmalig einrichten: *Settings → Pages → Build and deployment → Source:* **GitHub Actions**.
+
+Auf der statischen Seite gelten die Standard-Filter aus `ScreenerConfig` in `screener.py`;
+zum Ändern dort die Werte anpassen und pushen. Lokal testen: `python build_static.py --demo`
+(erzeugt `site/index.html`).
 
 ## Wie funktioniert es?
 
