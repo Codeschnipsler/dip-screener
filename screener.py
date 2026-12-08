@@ -50,7 +50,9 @@ class ScreenerConfig:
     # Fundamental-Kriterien
     max_pe: float = 25.0              # KGV höchstens (trailing oder forward)
     min_market_cap_bn: float = 10.0   # Marktkapitalisierung mind. (Mrd. EUR)
-    require_uptrend: bool = False     # nur Aktien mit steigendem 200-Tage-Schnitt
+    # Trend: nur "Substanzwerte mit kurzfristigem Einbruch", keine Dauerverlierer
+    require_uptrend: bool = True      # vor dem Dip im Aufwärtstrend (siehe technicals())
+    max_drop_52w_pct: float = 35.0    # höchstens x % unter dem 52-Wochen-Hoch (100 = egal)
     # Nachrichten
     news_per_stock: int = 8
     use_google_news: bool = True
@@ -84,6 +86,8 @@ class StockResult:
     rsi: float
     volume_ratio: float
     uptrend: bool
+    trend_reasons: list[str]
+    perf_1y_pre_dip: float
     biggest_drop_pct: float
     biggest_drop_date: str
     pe: float | None
@@ -106,13 +110,22 @@ class StockResult:
 # --------------------------------------------------------------------------- #
 # Hilfsfunktionen
 # --------------------------------------------------------------------------- #
-def load_watchlist(path: Path = WATCHLIST_FILE) -> list[str]:
-    tickers = []
+def _watchlist_lines(path: Path):
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if line:
-            tickers.append(line.upper())
+            ticker, _, rest = line.partition(" ")
+            yield ticker.upper(), [a.strip() for a in rest.split(",") if a.strip()]
+
+
+def load_watchlist(path: Path = WATCHLIST_FILE) -> list[str]:
+    tickers = [t for t, _ in _watchlist_lines(path)]
     return list(dict.fromkeys(tickers))  # Duplikate entfernen, Reihenfolge behalten
+
+
+def load_aliases(path: Path = WATCHLIST_FILE) -> dict[str, list[str]]:
+    """Zusätzliche Namen aus der Watchlist ("MUV2.DE  Munich Re, Münchener Rück")."""
+    return {t: a for t, a in _watchlist_lines(path) if a} if path.exists() else {}
 
 
 def rsi(close: pd.Series, period: int = 14) -> float:
@@ -163,6 +176,75 @@ def classify_headline(title: str) -> str | None:
     if any(w in t for w in TEMPORARY_WORDS):
         return "temporär"
     return None
+
+
+# Nachrichten-Relevanz: nur Schlagzeilen, die wirklich ÜBER das Unternehmen sind.
+LEGAL_SUFFIX = re.compile(
+    r"\b(AG|Aktiengesellschaft|SE|Inc\.?|Incorporated|Corporation|Corp\.?|Company|plc|PLC|N\.V\.|S\.A\.|SA|"
+    r"Holding[s]?|Group|Co\.?|KGaA|Ltd\.?|Limited|A/S|ASA|AB|S\.p\.A\.|& Co\.?|Class [A-C])\b|[,.&]", re.I)
+# Erste Namensteile, die allein zu allgemein sind ("Deutsche" -> Telekom? Bank? Post?)
+GENERIC_FIRST = {"deutsche", "general", "american", "bank", "united", "first", "international",
+                 "national", "royal", "bayerische", "the", "new", "global", "banco", "credit",
+                 "münchener", "muenchener", "dr", "porsche", "hannover", "target", "meta",
+                 "air", "home", "eli", "procter", "thermo", "bristol"}
+# Analysten-/Rating-Aktionen: "<Bank> hebt Ziel für SAP", "JPMorgan upgrades Apple" ...
+RATING_ACTION = re.compile(
+    r"\b(upgrades?|downgrades?|initiates?|reiterates?|resumes coverage|raises (its )?(price )?target|"
+    r"cuts (its )?(price )?target|lifts (its )?(price )?target|lowers (its )?(price )?target|"
+    r"(price )?target (on|for)|rating on|belässt|bestätigt|stuft|hebt (das )?(kurs)?ziel|"
+    r"senkt (das )?(kurs)?ziel|(kurs)?ziel für|nimmt .{0,40} auf|startet .{0,30} mit|empfiehlt)\b", re.I)
+# Zusätzlich für Banken/Broker: Markt- und Aktien-Einschätzungen ("Goldman says S&P …")
+SPEAKER_ACTION = re.compile(
+    r"\b(says?|sees?|predicts?|forecasts?|strategists?|analysts?|economists?|"
+    r"top picks?|favou?rite|bullish|bearish|calls?|bets?|recommends?|likes?|"
+    r"sagt|sieht|rät|prognostiziert|stratege[n]?|analyst(en)?|ökonom(en)?|"
+    r"favoriten|diese \d+ aktien|kaufempfehlung)\b", re.I)
+
+
+def name_aliases(ticker: str, name: str, extra: list[str] | None = None) -> list[str]:
+    """Suchbegriffe, an denen man erkennt, dass eine Schlagzeile das Unternehmen meint."""
+    clean = re.sub(r"\s+", " ", LEGAL_SUFFIX.sub(" ", name or "")).strip()
+    aliases = {clean} if len(clean) >= 3 and clean.lower() not in GENERIC_FIRST else set()
+    aliases.update(extra or [])
+    words = clean.split()
+    if words and len(words[0]) >= 3 and words[0].lower() not in GENERIC_FIRST:
+        aliases.add(words[0])
+    if len(words) >= 2:
+        aliases.add(" ".join(words[:2]))
+    base = ticker.split(".")[0].split("-")[0]
+    if len(base) >= 3 and not base.isdigit():
+        aliases.add(base)            # z.B. NVDA, JPM, SAP
+    return sorted(aliases, key=len, reverse=True)
+
+
+def news_relevance(title: str, aliases: list[str], financial: bool, ticker: str = "") -> str | None:
+    """None = relevant, sonst Grund für das Aussortieren."""
+    hit = None
+    for a in aliases:
+        # Tickerkürzel nur in Großschreibung (SAP, nicht "sap"), Namen beliebig
+        flags = 0 if a == ticker.split(".")[0].split("-")[0] else re.I
+        m = re.search(r"(?<!\w)" + re.escape(a) + r"(?!\w)", title, flags)
+        if m and (hit is None or m.start() < hit.start()):
+            hit = m
+    if not hit:
+        return "Unternehmen nicht in der Schlagzeile"
+    # Nur das direkt Folgende bis zum nächsten Doppelpunkt/Gedankenstrich betrachten:
+    # "JPMorgan hebt Ziel für SAP" (Absender) vs. "Nvidia-Aktie: Goldman stuft ab" (Thema)
+    after = re.split(r":| [-–—|] ", title[hit.end(): hit.end() + 60])[0]
+    before = title[max(0, hit.start() - 25): hit.start()]
+    # "<Firma> hebt Ziel für X" / "X: JPMorgan stuft ab" – die Firma ist hier nur der Absender
+    if RATING_ACTION.search(after) or re.search(r"\b(by|laut|according to)\s*$", before, re.I):
+        return "Analystenkommentar des Unternehmens über andere"
+    if financial and SPEAKER_ACTION.search(after[:45]):
+        return "Markteinschätzung der Bank, nicht über die Bank"
+    return None
+
+
+def relevant_news(items: list[NewsItem], ticker: str, name: str, sector: str | None,
+                  extra_aliases: list[str] | None = None) -> list[NewsItem]:
+    aliases = name_aliases(ticker, name, extra_aliases)
+    financial = (sector or "").lower() in ("financial services", "financial", "financials")
+    return [n for n in items if news_relevance(n.title, aliases, financial, ticker) is None]
 
 
 # --------------------------------------------------------------------------- #
@@ -252,9 +334,9 @@ def google_news(query: str, limit: int) -> list[NewsItem]:
     import requests
 
     # Firmennamen etwas säubern ("SAP SE" -> "SAP"), damit die Suche besser trifft
-    q = re.sub(r"\b(AG|SE|Inc\.?|Corporation|Corp\.?|plc|N\.V\.|S\.A\.|Holding[s]?|Co\.?|KGaA|& Co)\b", "", query)
+    q = re.sub(r"\b(AG|Aktiengesellschaft|SE|Inc\.?|Corporation|Corp\.?|plc|N\.V\.|S\.A\.|Holding[s]?|Co\.?|KGaA|& Co)\b", "", query)
     q = re.sub(r"\s+", " ", q).strip(" ,.")
-    url = (f"https://news.google.com/rss/search?q={quote_plus(q + ' Aktie')}"
+    url = (f"https://news.google.com/rss/search?q={quote_plus(f'"{q}" Aktie')}"
            f"+when:14d&hl=de&gl=DE&ceid=DE:de")
     try:
         r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
@@ -366,7 +448,21 @@ def technicals(df: pd.DataFrame) -> dict:
     high20 = float(close.iloc[-20:].max())
     high52 = float(close.max())
     sma200 = close.rolling(200, min_periods=120).mean()
-    uptrend = bool(len(sma200.dropna()) > 60 and sma200.iloc[-1] > sma200.iloc[-61])
+
+    # Trend VOR dem Einbruch beurteilen – der Dip selbst soll das Bild nicht verfälschen.
+    # Bezugspunkt ist das Hoch der letzten 20 Handelstage (= Kurs vor dem Rückgang).
+    high20_day = close.iloc[-20:].idxmax()
+    sma_at_high = _num(sma200.loc[high20_day])
+    sma_now, sma_60 = _num(sma200.iloc[-1]), _num(sma200.iloc[-61]) if len(sma200) > 61 else None
+    perf_1y_pre = pct(high20, float(close.iloc[0]))
+    trend_reasons = []
+    if sma_now is None or sma_60 is None or sma_now <= sma_60:
+        trend_reasons.append("200-Tage-Linie fällt")
+    if sma_at_high is None or high20 <= sma_at_high:
+        trend_reasons.append("schon vor dem Dip unter der 200-Tage-Linie")
+    if perf_1y_pre <= 0:
+        trend_reasons.append(f"vor dem Dip {perf_1y_pre:.0f} % im Jahresvergleich")
+    uptrend = not trend_reasons
 
     daily = close.pct_change() * 100
     last10 = daily.iloc[-10:]
@@ -386,6 +482,8 @@ def technicals(df: pd.DataFrame) -> dict:
         "rsi": rsi(close),
         "volume_ratio": vol_ratio,
         "uptrend": uptrend,
+        "trend_reasons": trend_reasons,
+        "perf_1y_pre_dip": perf_1y_pre,
         "biggest_drop_pct": float(last10.min()),
         "biggest_drop_date": worst_day.strftime("%Y-%m-%d"),
         "sparkline": [round(float(x), 2) for x in spark],
@@ -425,6 +523,7 @@ def run_scan(cfg: ScreenerConfig, demo: bool = False,
     progress = progress or (lambda msg, p: print(f"[{p:5.1f}%] {msg}", file=sys.stderr))
     provider = DemoProvider() if demo else YahooProvider()
     tickers = tickers or load_watchlist()
+    aliases = load_aliases()
 
     progress(f"Lade Kursdaten für {len(tickers)} Aktien …", 2)
     hist = provider.history(tickers)
@@ -437,8 +536,6 @@ def run_scan(cfg: ScreenerConfig, demo: bool = False,
         except Exception:
             continue
         if -tech["drop_from_20d_high"] >= cfg.min_drop_pct and tech["rsi"] <= cfg.max_rsi:
-            if cfg.require_uptrend and not tech["uptrend"]:
-                continue
             dips[t] = tech
     progress(f"{len(dips)} Aktien im Dip – prüfe Fundamentaldaten …", 30)
 
@@ -482,12 +579,19 @@ def run_scan(cfg: ScreenerConfig, demo: bool = False,
             reasons.append("Marktkap. unbekannt")
         elif mcap_eur < cfg.min_market_cap_bn:
             reasons.append(f"Marktkap. {mcap_eur:.1f} Mrd. < {cfg.min_market_cap_bn:g}")
+        if cfg.require_uptrend and not tech["uptrend"]:
+            reasons.append("kein Aufwärtstrend: " + ", ".join(tech["trend_reasons"]))
+        if -tech["drop_from_52w_high"] > cfg.max_drop_52w_pct:
+            reasons.append(f"{-tech['drop_from_52w_high']:.0f} % unter 52-W-Hoch (Downtrend)")
         if reasons:
             return None, {"ticker": ticker, "name": name,
                           "drop": round(tech["drop_from_20d_high"], 1), "reasons": reasons}
 
         # Nachrichten
-        news = provider.news(ticker, name, cfg.news_per_stock, cfg.use_google_news)
+        news_name = (aliases.get(ticker) or [None])[0] or info.get("longName") or name
+        news = provider.news(ticker, news_name, cfg.news_per_stock * 3, cfg.use_google_news)
+        news = relevant_news(news, ticker, info.get("longName") or name, info.get("sector"),
+                             aliases.get(ticker))[: cfg.news_per_stock]
         drop_day = datetime.fromisoformat(tech["biggest_drop_date"]).date()
         warnings = []
         for n in news:
@@ -502,7 +606,7 @@ def run_scan(cfg: ScreenerConfig, demo: bool = False,
         if red:
             warnings.append(f"{red} Schlagzeile(n) mit Warnsignal (z.B. Ermittlungen, Betrug, Insolvenz)")
         if not tech["uptrend"]:
-            warnings.append("Kein langfristiger Aufwärtstrend (200-Tage-Linie fällt)")
+            warnings.append("Kein langfristiger Aufwärtstrend: " + ", ".join(tech["trend_reasons"]))
         if f["pe"] is not None and f["pe"] <= 0:
             warnings.append("Aktuell Verlust (negatives KGV) – nur Forward-KGV positiv")
         if tech["drop_from_52w_high"] < -40:
@@ -514,7 +618,7 @@ def run_scan(cfg: ScreenerConfig, demo: bool = False,
             ticker=ticker, name=name, currency=currency, sector=info.get("sector"),
             **{k: tech[k] for k in (
                 "price", "chg_1d", "chg_5d", "chg_20d", "drop_from_20d_high", "drop_from_52w_high",
-                "rsi", "volume_ratio", "uptrend", "biggest_drop_pct", "biggest_drop_date",
+                "rsi", "volume_ratio", "uptrend", "trend_reasons", "perf_1y_pre_dip", "biggest_drop_pct", "biggest_drop_date",
                 "sparkline", "sparkline_dates")},
             pe=f["pe"], forward_pe=f["forward_pe"], market_cap_eur_bn=mcap_eur,
             analyst_target=f["analyst_target"], analyst_upside=f["analyst_upside"],
