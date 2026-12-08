@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dip-Screener</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1c2330; --muted: #677285; --line: #e3e6eb;
+    --green: #1a7f4b; --green-bg: #e3f4ea; --red: #c0392b; --red-bg: #fbe6e3;
+    --amber: #a86400; --amber-bg: #fdf0d9; --accent: #2457c5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2b323e;
+      --green: #4cc38a; --green-bg: #173326; --red: #f07167; --red-bg: #3a1d1b;
+      --amber: #f0b44c; --amber-bg: #3a2c12; --accent: #7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { padding: 24px 32px 8px; max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--muted); }
+  main { max-width: 1280px; margin: 0 auto; padding: 0 32px 48px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin: 16px 0; }
+  form.filters { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; }
+  form.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+  form.filters label.check { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; color: var(--text); }
+  input[type=number] { width: 110px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+                       background: var(--bg); color: var(--text); font-size: 14px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 18px;
+           font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--accent); transition: width .4s; }
+  .summary { display: flex; gap: 28px; flex-wrap: wrap; color: var(--muted); font-size: 14px; }
+  .summary b { color: var(--text); font-size: 18px; display: block; }
+  .demo { background: var(--amber-bg); color: var(--amber); padding: 8px 14px; border-radius: 8px; font-weight: 600; }
+  .error { background: var(--red-bg); color: var(--red); padding: 10px 14px; border-radius: 8px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 18px 0; overflow: hidden; }
+  .card-head { display: flex; gap: 16px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+  .score { min-width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center;
+           font-weight: 700; font-size: 20px; border: 4px solid; }
+  .score small { display: block; font-size: 10px; font-weight: 500; color: var(--muted); text-align: center; margin-top: -6px; }
+  .title { flex: 1; }
+  .title h2 { margin: 0; font-size: 19px; }
+  .title .meta { color: var(--muted); font-size: 13px; }
+  .price { text-align: right; }
+  .price .big { font-size: 22px; font-weight: 700; }
+  .neg { color: var(--red); } .pos { color: var(--green); }
+  .card-body { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(320px, 1.15fr); }
+  @media (max-width: 860px) { .card-body { grid-template-columns: 1fr; } header, main { padding-left: 14px; padding-right: 14px; } }
+  .left { padding: 16px 20px; border-right: 1px solid var(--line); }
+  .right { padding: 16px 20px; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin-top: 12px; }
+  .metric span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .metric b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  svg.spark { width: 100%; height: 110px; display: block; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+  .warn { margin-top: 12px; }
+  .warn div { background: var(--amber-bg); color: var(--amber); font-size: 13px; padding: 5px 10px; border-radius: 6px; margin-top: 5px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-top: 12px; }
+  details table { font-size: 13px; margin-top: 6px; border-collapse: collapse; }
+  details td { padding: 2px 10px 2px 0; }
+  h3 { font-size: 14px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  ul.news { list-style: none; margin: 0; padding: 0; }
+  ul.news li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  ul.news li:last-child { border-bottom: 0; }
+  ul.news a { color: var(--text); text-decoration: none; font-weight: 500; }
+  ul.news a:hover { color: var(--accent); text-decoration: underline; }
+  ul.news .src { font-size: 12px; color: var(--muted); }
+  .badge { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; margin-left: 4px; white-space: nowrap; }
+  .b-drop { background: var(--accent); color: #fff; }
+  .b-warnung { background: var(--red-bg); color: var(--red); }
+  .b-temporär { background: var(--green-bg); color: var(--green); }
+  table.rej { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.rej td, table.rej th { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+  .empty { text-align: center; color: var(--muted); padding: 40px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📉 Dip-Screener</h1>
+  <div class="sub">Gute Aktien (niedriges KGV, große Marktkapitalisierung), die kurzfristig stark gefallen sind – mit den Nachrichten dazu.</div>
+</header>
+<main>
+  {% if demo %}<div class="demo">DEMO-Modus: Alle Kurse, Kennzahlen und Nachrichten sind Zufallsdaten.</div>{% endif %}
+
+  <div class="panel">
+    <form class="filters" method="post" action="{{ url_for('scan') }}">
+      <label>Mind. Rückgang vom 20-T-Hoch (%)<input type="number" step="0.5" name="min_drop_pct" value="{{ cfg.min_drop_pct }}"></label>
+      <label>Max. RSI (14)<input type="number" step="1" name="max_rsi" value="{{ cfg.max_rsi }}"></label>
+      <label>Max. KGV<input type="number" step="0.5" name="max_pe" value="{{ cfg.max_pe }}"></label>
+      <label>Min. Marktkap. (Mrd. €)<input type="number" step="0.5" name="min_market_cap_bn" value="{{ cfg.min_market_cap_bn }}"></label>
+      <label>Nachrichten je Aktie<input type="number" step="1" min="1" max="20" name="news_per_stock" value="{{ cfg.news_per_stock }}"></label>
+      <label class="check"><input type="checkbox" name="require_uptrend" {% if cfg.require_uptrend %}checked{% endif %}> nur langfristiger Aufwärtstrend</label>
+      <label class="check"><input type="checkbox" name="use_google_news" {% if cfg.use_google_news %}checked{% endif %}> Google News (deutsch)</label>
+      <button id="scanbtn" {% if state.running %}disabled{% endif %}>{% if state.running %}Scan läuft …{% else %}Jetzt scannen{% endif %}</button>
+    </form>
+    <div id="prog" {% if not state.running %}hidden{% endif %}>
+      <div class="progress"><div id="bar" style="width: {{ state.progress }}%"></div></div>
+      <div class="sub" id="msg" style="font-size:13px;margin-top:6px">{{ state.message }}</div>
+    </div>
+    {% if state.error %}<div class="error" style="margin-top:10px">Fehler beim Scan: {{ state.error }}</div>{% endif %}
+  </div>
+
+  {% if data %}
+  <div class="panel summary">
+    <div><b>{{ data.universe }}</b>Aktien im Universum</div>
+    <div><b>{{ data.dips }}</b>im Dip</div>
+    <div><b>{{ data.results|length }}</b>Kandidaten nach Fundamental-Filter</div>
+    <div><b>{{ data.generated|datum }}</b>Stand</div>
+  </div>
+
+  {% for s in data.results %}
+  {% set pts = s.sparkline %}{% set lo = pts|min %}{% set hi = pts|max %}{% set rng = (hi - lo) or 1 %}
+  {% set n = pts|length %}
+  {% set sc = 'var(--green)' if s.score >= 60 else ('var(--amber)' if s.score >= 40 else 'var(--muted)') %}
+  <article class="card" id="{{ s.ticker }}">
+    <div class="card-head">
+      <div class="score" style="border-color: {{ sc }}; color: {{ sc }}"><div>{{ s.score|round|int }}<small>Score</small></div></div>
+      <div class="title">
+        <h2>{{ s.name }}</h2>
+        <div class="meta">{{ s.ticker }}{% if s.sector %} · {{ s.sector }}{% endif %}{% if s.market_cap_eur_bn %} · {{ s.market_cap_eur_bn|fmt(1) }} Mrd. € Marktkap.{% endif %}</div>
+      </div>
+      <div class="price">
+        <div class="big">{{ s.price|fmt(2) }} <span style="font-size:14px">{{ s.currency }}</span></div>
+        <div class="{{ 'neg' if s.chg_1d < 0 else 'pos' }}">{{ s.chg_1d|fmt(1, ' %') }} heute · {{ s.chg_5d|fmt(1, ' %') }} 5 T</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="left">
+        <svg class="spark" viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Kursverlauf 90 Tage">
+          {% set dd = s.sparkline_dates.index(s.biggest_drop_date) if s.biggest_drop_date in s.sparkline_dates else -1 %}
+          {% if dd >= 0 %}<line x1="{{ 300 * dd / (n - 1) }}" x2="{{ 300 * dd / (n - 1) }}" y1="0" y2="100" stroke="var(--red)" stroke-dasharray="3 3" stroke-width="1" vector-effect="non-scaling-stroke"/>{% endif %}
+          <polyline fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"
+            points="{% for p in pts %}{{ '%.1f' % (300 * loop.index0 / (n - 1)) }},{{ '%.1f' % (96 - 92 * (p - lo) / rng) }} {% endfor %}"/>
+        </svg>
+        <div class="sub" style="font-size:12px">90 Tage · rote Linie: größter Tagesverlust ({{ s.biggest_drop_pct|fmt(1, ' %') }} am {{ s.biggest_drop_date[8:10] }}.{{ s.biggest_drop_date[5:7] }}.)</div>
+        <div class="metrics">
+          <div class="metric"><span>vom 20-T-Hoch</span><b class="neg">{{ s.drop_from_20d_high|fmt(1, ' %') }}</b></div>
+          <div class="metric"><span>vom 52-W-Hoch</span><b class="neg">{{ s.drop_from_52w_high|fmt(1, ' %') }}</b></div>
+          <div class="metric"><span>RSI (14)</span><b>{{ s.rsi|fmt(0) }}</b></div>
+          <div class="metric"><span>KGV</span><b>{{ s.pe|fmt(1) if s.pe and s.pe > 0 else '–' }}</b></div>
+          <div class="metric"><span>Forward-KGV</span><b>{{ s.forward_pe|fmt(1) }}</b></div>
+          <div class="metric"><span>Volumen vs. Ø</span><b>{{ s.volume_ratio|fmt(1, '×') }}</b></div>
+          <div class="metric"><span>Analysten-Ziel</span><b>{{ s.analyst_target|fmt(2) }}</b></div>
+          <div class="metric"><span>Potenzial</span><b class="{{ 'pos' if (s.analyst_upside or 0) > 0 else '' }}">{{ s.analyst_upside|fmt(1, ' %') }}</b></div>
+          <div class="metric"><span>Eigenkapitalrendite</span><b>{{ (s.roe * 100)|fmt(1, ' %') if s.roe is not none else '–' }}</b></div>
+        </div>
+        <div class="tags">
+          {% if s.uptrend %}<span class="tag">📈 Aufwärtstrend (200 T)</span>{% endif %}
+          {% if s.recommendation %}<span class="tag">Analysten: {{ s.recommendation }}</span>{% endif %}
+          {% if s.profit_margin is not none %}<span class="tag">Marge {{ (s.profit_margin * 100)|fmt(1, ' %') }}</span>{% endif %}
+          {% if s.dividend_yield %}<span class="tag">Dividende {{ s.dividend_yield|fmt(1, ' %') }}</span>{% endif %}
+        </div>
+        {% if s.warnings %}<div class="warn">{% for w in s.warnings %}<div>⚠ {{ w }}</div>{% endfor %}</div>{% endif %}
+        <details><summary>Wie setzt sich der Score zusammen?</summary>
+          <table>{% for k, v in s.score_parts.items() %}<tr><td>{{ k }}</td><td class="{{ 'neg' if v < 0 else '' }}">{{ '%+.1f' % v }}</td></tr>{% endfor %}</table>
+        </details>
+      </div>
+      <div class="right">
+        <h3>Nachrichten</h3>
+        {% if s.news %}
+        <ul class="news">
+          {% for n in s.news %}
+          <li>
+            <a href="{{ n.url }}" target="_blank" rel="noopener noreferrer">{{ n.title }}</a>
+            {% if n.near_drop %}<span class="badge b-drop" title="Erschienen ±2 Tage um den größten Kurssturz">zum Kurssturz</span>{% endif %}
+            {% if n.flag %}<span class="badge b-{{ n.flag }}" title="{{ 'Hinweis auf strukturelles Problem' if n.flag == 'warnung' else 'Typischer Anlass für eine vorübergehende Reaktion' }}">{{ n.flag }}</span>{% endif %}
+            <div class="src">{{ n.source }}{% if n.published %} · {{ n.published|datum }}{% endif %}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<div class="sub">Keine Nachrichten gefunden.</div>{% endif %}
+      </div>
+    </div>
+  </article>
+  {% else %}
+  <div class="panel empty">Keine Aktie erfüllt aktuell alle Kriterien. Versuche, die Filter zu lockern.</div>
+  {% endfor %}
+
+  {% if data.rejected %}
+  <details class="panel"><summary>Im Dip, aber vom Fundamental-Filter aussortiert ({{ data.rejected|length }})</summary>
+    <table class="rej">
+      <tr><th>Aktie</th><th>vom 20-T-Hoch</th><th>Grund</th></tr>
+      {% for r in data.rejected %}<tr><td>{{ r.name }} <span class="sub">({{ r.ticker }})</span></td><td class="neg">{{ r.drop|fmt(1, ' %') }}</td><td>{{ r.reasons|join(', ') }}</td></tr>{% endfor %}
+    </table>
+  </details>
+  {% endif %}
+  {% else %}
+  <div class="panel empty">Noch keine Ergebnisse. Klicke auf <b>„Jetzt scannen“</b> (dauert je nach Watchlist 1–3 Minuten).</div>
+  {% endif %}
+
+  <footer>
+    Daten: Yahoo Finance (über yfinance) und Google News – ohne Gewähr, teils verzögert. Die Nachrichten-Markierungen
+    („warnung“/„temporär“) sind eine einfache Stichwort-Heuristik. Keine Anlageberatung.
+  </footer>
+</main>
+<script>
+  // Fortschritt abfragen, solange ein Scan läuft – danach Seite neu laden.
+  const running = {{ 'true' if state.running else 'false' }};
+  document.querySelector('form.filters').addEventListener('submit', () => {
+    const b = document.getElementById('scanbtn'); b.disabled = true; b.textContent = 'Scan läuft …';
+  });
+  if (running) {
+    const poll = async () => {
+      const s = await (await fetch('{{ url_for("status") }}')).json();
+      document.getElementById('bar').style.width = s.progress + '%';
+      document.getElementById('msg').textContent = s.message;
+      if (s.running) setTimeout(poll, 1000); else location.reload();
+    };
+    poll();
+  }
+</script>
+</body>
+</html>
