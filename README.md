@@ -42,17 +42,25 @@ zum Ändern dort die Werte anpassen und pushen. Lokal testen: `python build_stat
 1. **Universum** – alle Ticker aus `watchlist.txt` (DAX, große Europäer, US-Large-Caps).
    Beliebig anpassen; es gelten die Ticker-Kürzel von Yahoo Finance (z.B. `SAP.DE`, `AAPL`).
 2. **Dip-Filter (Technik)** – Kurs mindestens *x %* unter dem Hoch der letzten 20 Handelstage
-   und RSI(14) unter einem Grenzwert (überverkauft). Optional: nur Aktien, deren
-   200-Tage-Linie steigt (Dip im Aufwärtstrend statt „fallendes Messer“).
-3. **Fundamental-Filter** – KGV (bzw. Forward-KGV, falls aktuell Verlust) ≤ Grenzwert und
+   und RSI(14) unter einem Grenzwert (überverkauft).
+3. **Trend-Filter** – gesucht ist ein kurzer Einbruch in einem intakten Aufwärtstrend, kein
+   Dauerverlierer. *Vor* dem Dip (am 20-Tage-Hoch) muss der Kurs über der 200-Tage-Linie und
+   über dem Kurs von vor einem Jahr gelegen haben, und die 200-Tage-Linie muss steigen.
+   Außerdem höchstens 35 % unter dem 52-Wochen-Hoch. Aussortierte Aktien stehen mit Grund
+   unten auf der Seite.
+4. **Fundamental-Filter** – KGV (bzw. Forward-KGV, falls aktuell Verlust) ≤ Grenzwert und
    Marktkapitalisierung ≥ Grenzwert (in Euro umgerechnet).
-4. **Nachrichten** – von Yahoo Finance und (deutschsprachig) von Google News.
+5. **Nachrichten** – von Yahoo Finance und (deutschsprachig) von Google News. Es bleiben nur
+   Schlagzeilen, in denen das Unternehmen vorkommt und die *über* es sind: Analystenkommentare
+   („JPMorgan hebt Ziel für SAP“) und bei Banken auch Markteinschätzungen („Goldman sieht
+   S&P 500 bei …“) werden aussortiert. Namen, unter denen eine Firma in Schlagzeilen
+   auftaucht, stehen in `watchlist.txt` hinter dem Ticker.
    Schlagzeilen werden markiert:
    - **zum Kurssturz** – erschienen ±2 Tage um den größten Tagesverlust der letzten 10 Tage
    - **temporär** – typische Anlässe für Überreaktionen (Quartalszahlen, Prognose, Abstufung, Zölle …)
    - **warnung** – Hinweise auf strukturelle Probleme (Ermittlungen, Betrug, Insolvenz,
      Dividendenkürzung …) → senkt den Score
-5. **Score (0–100)** – kombiniert Stärke des Rückgangs, RSI, Volumen-Spike, KGV,
+6. **Score (0–100)** – kombiniert Stärke des Rückgangs, RSI, Volumen-Spike, KGV,
    erwartetes Gewinnwachstum, Eigenkapitalrendite/Marge, Analysten-Kursziel und Trend.
    Auf jeder Karte lässt sich die Zusammensetzung aufklappen.
 

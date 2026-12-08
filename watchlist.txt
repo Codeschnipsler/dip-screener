@@ -1,129 +1,131 @@
 # Aktien-Universum für den Screener (Yahoo-Finance-Ticker, eine Zeile pro Aktie).
 # Zeilen mit # werden ignoriert. Beliebig erweitern/kürzen.
+# Hinter dem Ticker optional Namen, unter denen die Firma in Schlagzeilen auftaucht
+# (kommagetrennt, der erste wird auch für die Google-News-Suche verwendet).
 
 # --- DAX ---
-ADS.DE
-AIR.DE
-ALV.DE
-BAS.DE
-BAYN.DE
-BEI.DE
-BMW.DE
-BNR.DE
-CBK.DE
-CON.DE
-DTG.DE
-DBK.DE
-DB1.DE
-DHL.DE
-DTE.DE
-EOAN.DE
-FRE.DE
-G1A.DE
-HEI.DE
-HEN3.DE
-HNR1.DE
-IFX.DE
-MBG.DE
-MRK.DE
-MTX.DE
-MUV2.DE
-P911.DE
-PAH3.DE
-QIA.DE
-RHM.DE
-RWE.DE
-SAP.DE
-SRT3.DE
-SIE.DE
-ENR.DE
-SHL.DE
-SY1.DE
-VOW3.DE
-VNA.DE
-ZAL.DE
+ADS.DE     adidas
+AIR.DE     Airbus
+ALV.DE     Allianz
+BAS.DE     BASF
+BAYN.DE    Bayer
+BEI.DE     Beiersdorf
+BMW.DE     BMW
+BNR.DE     Brenntag
+CBK.DE     Commerzbank
+CON.DE     Continental
+DTG.DE     Daimler Truck
+DBK.DE     Deutsche Bank
+DB1.DE     Deutsche Börse, Deutsche Boerse
+DHL.DE     DHL, Deutsche Post
+DTE.DE     Deutsche Telekom, Telekom
+EOAN.DE    Eon, E.ON
+FRE.DE     Fresenius
+G1A.DE     GEA
+HEI.DE     Heidelberg Materials
+HEN3.DE    Henkel
+HNR1.DE    Hannover Rück, Hannover Re
+IFX.DE     Infineon
+MBG.DE     Mercedes-Benz, Mercedes
+MRK.DE     Merck KGaA
+MTX.DE     MTU Aero, MTU
+MUV2.DE    Munich Re, Münchener Rück, Munich Re
+P911.DE    Porsche AG, Porsche
+PAH3.DE    Porsche SE, Porsche Holding
+QIA.DE     Qiagen
+RHM.DE     Rheinmetall
+RWE.DE     RWE
+SAP.DE     SAP
+SRT3.DE    Sartorius
+SIE.DE     Siemens
+ENR.DE     Siemens Energy
+SHL.DE     Siemens Healthineers, Healthineers
+SY1.DE     Symrise
+VOW3.DE    Volkswagen, VW
+VNA.DE     Vonovia
+ZAL.DE     Zalando
 
 # --- Europa ---
-ASML.AS
-MC.PA
-OR.PA
-TTE.PA
-SAN.PA
-SU.PA
-AI.PA
-BNP.PA
-NESN.SW
-NOVN.SW
-ROG.SW
-UBSG.SW
-NOVO-B.CO
-SHEL.L
-AZN.L
-ULVR.L
-HSBA.L
-BP.L
+ASML.AS    ASML
+MC.PA      LVMH
+OR.PA      L'Oréal, L'Oreal
+TTE.PA     TotalEnergies
+SAN.PA     Sanofi
+SU.PA      Schneider Electric
+AI.PA      Air Liquide
+BNP.PA     BNP Paribas, BNP
+NESN.SW    Nestlé, Nestle
+NOVN.SW    Novartis
+ROG.SW     Roche
+UBSG.SW    UBS
+NOVO-B.CO  Novo Nordisk, Novo
+SHEL.L     Shell
+AZN.L      AstraZeneca
+ULVR.L     Unilever
+HSBA.L     HSBC
+BP.L       BP
 
 # --- USA ---
-AAPL
-MSFT
-GOOGL
-AMZN
-META
-NVDA
-BRK-B
-JPM
-V
-MA
-UNH
-JNJ
-PG
-KO
-PEP
-MRK
-ABBV
-PFE
-LLY
-AVGO
-ADBE
-CRM
-ORCL
-CSCO
-INTC
-AMD
-QCOM
-TXN
-COST
-WMT
-HD
-NKE
-MCD
-SBUX
-DIS
-NFLX
-PYPL
-BAC
-WFC
-GS
-MS
-XOM
-CVX
-CAT
-DE
-BA
-LMT
-HON
-UPS
-FDX
-VZ
-CMCSA
-TMO
-ABT
-MDT
-BMY
-GILD
-AMGN
-CVS
-ELV
-TGT
-LOW
-BKNG
+AAPL       Apple
+MSFT       Microsoft
+GOOGL      Alphabet, Google
+AMZN       Amazon
+META       Meta Platforms, Meta, Facebook
+NVDA       Nvidia
+BRK-B      Berkshire Hathaway, Berkshire
+JPM        JPMorgan
+V          Visa
+MA         Mastercard
+UNH        UnitedHealth
+JNJ        Johnson & Johnson, J&J
+PG         Procter & Gamble, P&G
+KO         Coca-Cola
+PEP        PepsiCo, Pepsi
+MRK        Merck
+ABBV       AbbVie
+PFE        Pfizer
+LLY        Eli Lilly, Lilly
+AVGO       Broadcom
+ADBE       Adobe
+CRM        Salesforce
+ORCL       Oracle
+CSCO       Cisco
+INTC       Intel
+AMD        AMD
+QCOM       Qualcomm
+TXN        Texas Instruments
+COST       Costco
+WMT        Walmart
+HD         Home Depot
+NKE        Nike
+MCD        McDonald's
+SBUX       Starbucks
+DIS        Disney
+NFLX       Netflix
+PYPL       PayPal
+BAC        Bank of America, BofA
+WFC        Wells Fargo
+GS         Goldman Sachs, Goldman
+MS         Morgan Stanley
+XOM        Exxon
+CVX        Chevron
+CAT        Caterpillar
+DE         Deere
+BA         Boeing
+LMT        Lockheed Martin, Lockheed
+HON        Honeywell
+UPS        UPS
+FDX        FedEx
+VZ         Verizon
+CMCSA      Comcast
+TMO        Thermo Fisher
+ABT        Abbott
+MDT        Medtronic
+BMY        Bristol Myers, Bristol-Myers
+GILD       Gilead
+AMGN       Amgen
+CVS        CVS
+ELV        Elevance
+TGT        Target Corp, Target stores
+LOW        Lowe's
+BKNG       Booking Holdings, Booking
